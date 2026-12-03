@@ -10,11 +10,9 @@ import {
   Tags,
   ShoppingBag,
   CreditCard,
-
   CalendarDays,
   ArrowRight,
   UserPlus,
-
   RefreshCw,
   TicketPercent,
 } from "lucide-react";
@@ -128,9 +126,10 @@ const StatCard = ({ icon: Icon, title, value, description }) => (
 
 const StatusBadge = ({ status }) => (
   <span
-    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[status] ||
+    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${
+      STATUS_STYLES[status] ||
       "border-gray-200 bg-gray-50 text-gray-600"
-      }`}
+    }`}
   >
     <span className="h-1.5 w-1.5 rounded-full bg-current" />
     {status}
@@ -159,8 +158,8 @@ const AdminDashboardForm = () => {
 
       setError(
         err.response?.data?.detail ||
-        err.response?.data?.error ||
-        "Unable to load dashboard data. Please try again."
+          err.response?.data?.error ||
+          "Unable to load dashboard data. Please try again."
       );
     } finally {
       setLoading(false);
@@ -181,40 +180,41 @@ const AdminDashboardForm = () => {
   const recentUsers = dashboardData?.recent_users || [];
   const recentArtisans = dashboardData?.recent_artisans || [];
   const recentProducts = dashboardData?.recent_products || [];
+  const topSellingProducts = dashboardData?.top_selling_products || [];
 
   const statCards = stats
     ? [
-      {
-        icon: Users,
-        title: "Total Users",
-        value: stats.total_users,
-        description: `${stats.active_users} active · ${stats.blocked_users} blocked`,
-      },
-      {
-        icon: Store,
-        title: "Total Artisans",
-        value: stats.total_artisans,
-        description: `${stats.approved_artisans} approved · ${stats.pending_artisans} pending`,
-      },
-      {
-        icon: Package,
-        title: "Total Products",
-        value: stats.total_products,
-        description: `${stats.published_products} published · ${stats.unpublished_products} unpublished`,
-      },
-      {
-        icon: Tags,
-        title: "Total Categories",
-        value: stats.total_categories,
-        description: "Available marketplace categories",
-      },
-      {
-        icon: UserPlus,
-        title: "Unverified Users",
-        value: stats.unverified_users,
-        description: "Users pending email verification",
-      },
-    ]
+        {
+          icon: Users,
+          title: "Total Users",
+          value: stats.total_users,
+          description: `${stats.active_users} active · ${stats.blocked_users} blocked`,
+        },
+        {
+          icon: Store,
+          title: "Total Artisans",
+          value: stats.total_artisans,
+          description: `${stats.approved_artisans} approved · ${stats.pending_artisans} pending`,
+        },
+        {
+          icon: Package,
+          title: "Total Products",
+          value: stats.total_products,
+          description: `${stats.published_products} published · ${stats.unpublished_products} unpublished`,
+        },
+        {
+          icon: Tags,
+          title: "Total Categories",
+          value: stats.total_categories,
+          description: "Available marketplace categories",
+        },
+        {
+          icon: UserPlus,
+          title: "Unverified Users",
+          value: stats.unverified_users,
+          description: "Users pending email verification",
+        },
+      ]
     : [];
 
   return (
@@ -362,7 +362,9 @@ const AdminDashboardForm = () => {
                       <tr className="border-b border-[#5C3A2E]/10 text-left text-xs text-[#8B6248]">
                         <th className="pb-3 font-medium">ID</th>
                         <th className="pb-3 font-medium">Name</th>
-                        <th className="hidden pb-3 font-medium md:table-cell">Email</th>
+                        <th className="hidden pb-3 font-medium md:table-cell">
+                          Email
+                        </th>
                         <th className="pb-3 font-medium">Date</th>
                         <th className="pb-3 font-medium">Status</th>
                       </tr>
@@ -378,7 +380,10 @@ const AdminDashboardForm = () => {
                           );
 
                           return (
-                            <tr key={user.id} className="transition hover:bg-[#F8F4ED]/60">
+                            <tr
+                              key={user.id}
+                              className="transition hover:bg-[#F8F4ED]/60"
+                            >
                               <td className="py-3 font-mono text-xs text-[#8B6248]">
                                 {user.id}
                               </td>
@@ -412,7 +417,10 @@ const AdminDashboardForm = () => {
                         })
                       ) : (
                         <tr>
-                          <td colSpan="5" className="py-6 text-center text-sm text-[#8B6248]">
+                          <td
+                            colSpan="5"
+                            className="py-6 text-center text-sm text-[#8B6248]"
+                          >
                             No recent users found.
                           </td>
                         </tr>
@@ -448,7 +456,9 @@ const AdminDashboardForm = () => {
                       <tr className="border-b border-[#5C3A2E]/10 text-left text-xs text-[#8B6248]">
                         <th className="pb-3 font-medium">Business</th>
                         <th className="pb-3 font-medium">Craft Type</th>
-                        <th className="hidden pb-3 font-medium md:table-cell">Email</th>
+                        <th className="hidden pb-3 font-medium md:table-cell">
+                          Email
+                        </th>
                         <th className="pb-3 font-medium">Status</th>
                       </tr>
                     </thead>
@@ -456,10 +466,16 @@ const AdminDashboardForm = () => {
                     <tbody className="divide-y divide-[#5C3A2E]/5">
                       {recentArtisans.length > 0 ? (
                         recentArtisans.map((artisan) => (
-                          <tr key={artisan.id} className="transition hover:bg-[#F8F4ED]/60">
+                          <tr
+                            key={artisan.id}
+                            className="transition hover:bg-[#F8F4ED]/60"
+                          >
                             <td className="py-3">
                               <div className="flex items-center gap-2">
-                                <Avatar name={artisan.business_name} size="sm" />
+                                <Avatar
+                                  name={artisan.business_name}
+                                  size="sm"
+                                />
                                 <span className="font-medium text-[#30231E]">
                                   {artisan.business_name}
                                 </span>
@@ -475,13 +491,18 @@ const AdminDashboardForm = () => {
                             </td>
 
                             <td className="py-3">
-                              <StatusBadge status={artisan.verification_status} />
+                              <StatusBadge
+                                status={artisan.verification_status}
+                              />
                             </td>
                           </tr>
                         ))
                       ) : (
                         <tr>
-                          <td colSpan="4" className="py-6 text-center text-sm text-[#8B6248]">
+                          <td
+                            colSpan="4"
+                            className="py-6 text-center text-sm text-[#8B6248]"
+                          >
                             No recent artisans found.
                           </td>
                         </tr>
@@ -528,7 +549,10 @@ const AdminDashboardForm = () => {
                   <tbody className="divide-y divide-[#5C3A2E]/5">
                     {recentProducts.length > 0 ? (
                       recentProducts.map((product) => (
-                        <tr key={product.id} className="transition hover:bg-[#F8F4ED]/60">
+                        <tr
+                          key={product.id}
+                          className="transition hover:bg-[#F8F4ED]/60"
+                        >
                           <td className="py-3 font-medium text-[#30231E]">
                             {product.name}
                           </td>
@@ -557,8 +581,74 @@ const AdminDashboardForm = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="6" className="py-6 text-center text-sm text-[#8B6248]">
+                        <td
+                          colSpan="6"
+                          className="py-6 text-center text-sm text-[#8B6248]"
+                        >
                           No recent products found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Top Selling Products */}
+
+            <section className="rounded-xl border border-[#5C3A2E]/10 bg-white p-4 shadow-sm sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="h-5 w-5 text-[#5C3A2E]" />
+                  <h2 className="font-serif text-lg font-semibold text-[#30231E]">
+                    Top-selling Products
+                  </h2>
+                </div>
+
+                <span className="rounded-full bg-[#F8F4ED] px-3 py-1 text-xs font-medium text-[#8B6248]">
+                  Top 5
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[450px] text-sm">
+                  <thead>
+                    <tr className="border-b border-[#5C3A2E]/10 text-left text-xs text-[#8B6248]">
+                      <th className="pb-3 font-medium">Rank</th>
+                      <th className="pb-3 font-medium">Product</th>
+                      <th className="pb-3 text-right font-medium">
+                        Quantity Sold
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-[#5C3A2E]/5">
+                    {topSellingProducts.length > 0 ? (
+                      topSellingProducts.map((product, index) => (
+                        <tr
+                          key={product.product_id}
+                          className="transition hover:bg-[#F8F4ED]/60"
+                        >
+                          <td className="py-3 font-semibold text-[#B87552]">
+                            #{index + 1}
+                          </td>
+
+                          <td className="py-3 font-medium text-[#30231E]">
+                            {product.product_name}
+                          </td>
+
+                          <td className="py-3 text-right font-semibold text-[#5C3A2E]">
+                            {product.total_sold}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan="3"
+                          className="py-6 text-center text-sm text-[#8B6248]"
+                        >
+                          No sales data available yet.
                         </td>
                       </tr>
                     )}

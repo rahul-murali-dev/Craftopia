@@ -23,7 +23,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import Address, User, EmailOTP, ArtisanProfile
 from product.models import Category, Product
-
+from django.db.models import Sum
+from orders.models import OrderItem
 from .serializers import (
     AddressSerializer,
     AdminArtisanSerializer,
@@ -519,6 +520,7 @@ class AdminArtisanListView(generics.ListAPIView):
 # ADMIN DASHBOARD SUMMARY
 # ==========================================
 
+
 class AdminDashboardSummaryView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -610,6 +612,28 @@ class AdminDashboardSummaryView(APIView):
             )[:5]
         )
 
+        # TOP SELLING PRODUCTS
+        top_selling_products = list(
+            OrderItem.objects.filter(
+                is_cancelled=False,
+                product__isnull=False,
+                order__status__in=[
+                    "CONFIRMED",
+                    "SHIPPED",
+                    "OUT_FOR_DELIVERY",
+                    "DELIVERED",
+                ],
+            )
+            .values(
+                "product_id",
+                "product_name",
+            )
+            .annotate(
+                total_sold=Sum("quantity"),
+            )
+            .order_by("-total_sold", "product_name")[:5]
+        )
+
         return Response({
             "stats": {
                 "total_users": total_users,
@@ -631,6 +655,7 @@ class AdminDashboardSummaryView(APIView):
             "recent_users": recent_users,
             "recent_artisans": recent_artisans,
             "recent_products": recent_products,
+            "top_selling_products": top_selling_products,
         }, status=status.HTTP_200_OK)
 
 # ==========================================

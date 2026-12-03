@@ -94,16 +94,24 @@ class Coupon(models.Model):
 
     def clean(self):
         from django.core.exceptions import ValidationError
+
         if self.code:
             self.code = self.code.strip().upper()
+
         if self.expiry_date and self.start_date and self.expiry_date <= self.start_date:
-            raise ValidationError({"expiry_date": "Expiry date must be after start date."})
+            raise ValidationError({
+                "expiry_date": "Expiry date must be after start date."
+            })
+
         if self.discount_type == self.DiscountType.PERCENTAGE and self.discount_value > 100:
-            raise ValidationError({"discount_value": "Percentage discount cannot exceed 100%."})
+            raise ValidationError({
+                "discount_value": "Percentage discount cannot exceed 100%."
+            })
 
     def save(self, *args, **kwargs):
         if self.code:
             self.code = self.code.strip().upper()
+
         super().save(*args, **kwargs)
 
 
@@ -289,7 +297,6 @@ class CouponUsage(models.Model):
         return f"{self.user.username} - {self.coupon.code} - Order #{self.order_id}"
 
 
-
 class OrderItem(models.Model):
 
     order = models.ForeignKey(
@@ -360,6 +367,7 @@ class OrderItem(models.Model):
     def __str__(self):
         return f"{self.product_name} - {self.quantity}"
 
+
 class Payment(models.Model):
 
     class Method(models.TextChoices):
@@ -372,6 +380,10 @@ class Payment(models.Model):
         FAILED = "FAILED", "Failed"
         REFUND_PENDING = "REFUND_PENDING", "Refund Pending"
         REFUND_FAILED = "REFUND_FAILED", "Refund Failed"
+        PARTIALLY_REFUNDED = (
+            "PARTIALLY_REFUNDED",
+            "Partially Refunded"
+        )
         REFUNDED = "REFUNDED", "Refunded"
 
     order = models.ForeignKey(
@@ -424,18 +436,20 @@ class Payment(models.Model):
         blank=True,
         default=""
     )
+
     cod_collected_at = models.DateTimeField(
-    null=True,
-    blank=True
-)
+        null=True,
+        blank=True
+    )
 
     cod_collected_by = models.ForeignKey(
-    settings.AUTH_USER_MODEL,
-    on_delete=models.SET_NULL,
-    null=True,
-    blank=True,
-    related_name="cod_collected_payments"
-)
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cod_collected_payments"
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -468,6 +482,14 @@ class ReturnRequest(models.Model):
     order = models.ForeignKey(
         Order,
         on_delete=models.PROTECT,
+        related_name="return_requests"
+    )
+
+    order_item = models.ForeignKey(
+        OrderItem,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="return_requests"
     )
 
@@ -507,12 +529,27 @@ class ReturnRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order_item"],
+                condition=(
+                    models.Q(order_item__isnull=False)
+                    & ~models.Q(status="REJECTED")
+                ),
+                name="unique_active_return_request_per_order_item"
+            )
+        ]
 
     def __str__(self):
+        item_name = (
+            self.order_item.product_name
+            if self.order_item
+            else "Legacy order-level return"
+        )
+
         return (
-            f"Return request - "
-            f"{self.order.order_number} - "
-            f"{self.status}"
+            f"Return request - {self.order.order_number} - "
+            f"{item_name} - {self.status}"
         )
 
 
@@ -530,6 +567,7 @@ class StockAdjustment(models.Model):
             "RETURN_RESTORATION",
             "Return Restoration"
         )
+
     order_item = models.ForeignKey(
         OrderItem,
         on_delete=models.PROTECT,
@@ -574,3 +612,92 @@ class StockAdjustment(models.Model):
             f"{self.adjustment_type} - "
             f"{self.quantity}"
         )
+
+
+class Refund(models.Model):
+
+    class RefundType(models.TextChoices):
+        CANCELLATION = "CANCELLATION", "Cancellation"
+        RETURN = "RETURN", "Return"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        PROCESSING = "PROCESSING", "Processing"
+        PROCESSED = "PROCESSED", "Processed"
+        FAILED = "FAILED", "Failed"
+
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="refunds"
+    )
+
+    order_item = models.ForeignKey(
+        OrderItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="refunds"
+    )
+
+    payment = models.ForeignKey(
+        Payment,
+        on_delete=models.PROTECT,
+        related_name="refunds"
+    )
+
+    refund_type = models.CharField(
+        max_length=20,
+        choices=RefundType.choices
+    )
+
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
+
+    reason = models.TextField(blank=True, default="")
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING
+    )
+
+    razorpay_refund_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True
+    )
+
+    failure_reason = models.TextField(blank=True, default="")
+    admin_note = models.TextField(blank=True, default="")
+
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="initiated_refunds"
+    )
+
+    processed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="refund_amount_positive"
+            )
+        ]
+
+    def __str__(self):
+        return f"Refund #{self.id} - {self.amount} - {self.status}"

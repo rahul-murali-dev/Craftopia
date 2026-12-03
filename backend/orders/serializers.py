@@ -16,6 +16,7 @@ from .models import (
 
 
 
+
 class OrderItemSerializer(serializers.ModelSerializer):
     product = serializers.SerializerMethodField()
 
@@ -78,12 +79,27 @@ class OrderSerializer(serializers.ModelSerializer):
         if not latest_payment:
             return None
 
+        refunds = latest_payment.refunds.order_by(
+            "-created_at",
+            "-id"
+        )
+
         return {
             "id": latest_payment.id,
             "payment_method": latest_payment.payment_method,
             "status": latest_payment.status,
             "amount": latest_payment.amount,
             "failure_reason": latest_payment.failure_reason,
+            "refunds": [
+                {
+                    "id": refund.id,
+                    "amount": refund.amount,
+                    "status": refund.status,
+                    "created_at": refund.created_at,
+                    "processed_at": refund.processed_at,
+                }
+                for refund in refunds
+            ],
         }
 
     class Meta:
@@ -354,11 +370,18 @@ class CancelOrderSerializer(serializers.Serializer):
 
 class ReturnRequestSerializer(serializers.ModelSerializer):
 
+    order_item = serializers.PrimaryKeyRelatedField(
+        queryset=OrderItem.objects.all(),
+        required=False,
+        allow_null=True
+    )
+
     class Meta:
         model = ReturnRequest
         fields = [
             "id",
             "order",
+            "order_item",
             "reason",
             "status",
             "created_at",
@@ -380,7 +403,6 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             )
 
         return value
-
 
 class CouponUsageSerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()

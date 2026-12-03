@@ -11,6 +11,10 @@ import {
   Truck,
   CheckCircle,
   AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Ban,
+  XCircle,
 } from "lucide-react";
 import api from "../config/axiosInstance";
 
@@ -64,6 +68,8 @@ const AdminOrderDetailPage = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [cancellingItemId, setCancellingItemId] = useState(null);
+  const [expandedItemId, setExpandedItemId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -78,8 +84,8 @@ const AdminOrderDetailPage = () => {
       console.error("Error fetching order:", err);
       setError(
         err.response?.data?.error ||
-        err.response?.data?.detail ||
-        "Unable to load order details."
+          err.response?.data?.detail ||
+          "Unable to load order details."
       );
     } finally {
       setLoading(false);
@@ -118,12 +124,84 @@ const AdminOrderDetailPage = () => {
       console.error("Error updating order status:", err);
       setError(
         err.response?.data?.error ||
-        err.response?.data?.detail ||
-        "Unable to update order status."
+          err.response?.data?.detail ||
+          "Unable to update order status."
       );
     } finally {
       setUpdating(false);
     }
+  };
+
+  const handleCancelItem = async (item) => {
+    if (!order) return;
+
+    if (!["PENDING", "CONFIRMED"].includes(order.status)) {
+      setError(
+        "Products can only be cancelled before shipping. Use the return process for shipped or delivered orders."
+      );
+      return;
+    }
+
+    if (item.is_cancelled) {
+      setError("This product has already been cancelled.");
+      return;
+    }
+
+    const reason = window.prompt(
+      `Enter cancellation reason for "${item.product_name}":`,
+      "Cancelled by admin"
+    );
+
+    if (reason === null) return;
+
+    if (!reason.trim()) {
+      setError("Cancellation reason is required.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel "${item.product_name}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setCancellingItemId(item.id);
+      setError("");
+      setSuccess("");
+
+      await api.post(
+        `/orders/admin/orders/${id}/items/cancel/`,
+        {
+          order_item_id: item.id,
+          reason: reason.trim(),
+        }
+      );
+
+      setSuccess(
+        `${item.product_name} cancelled successfully. Order and payment details have been refreshed.`
+      );
+
+      setExpandedItemId(null);
+      await fetchOrder();
+    } catch (err) {
+      console.error("Error cancelling order item:", err);
+
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to cancel this product."
+      );
+    } finally {
+      setCancellingItemId(null);
+    }
+  };
+
+  const toggleItemDetails = (itemId) => {
+    setExpandedItemId((current) =>
+      current === itemId ? null : itemId
+    );
   };
 
   if (loading) {
@@ -170,6 +248,10 @@ const AdminOrderDetailPage = () => {
     .join(" ");
 
   const nextStatus = STATUS_FLOW[order.status];
+
+  const canCancelItems = ["PENDING", "CONFIRMED"].includes(
+    order.status
+  );
 
   return (
     <div className="min-h-screen bg-[#F8F4ED] p-4 sm:p-6 lg:p-8">
@@ -348,7 +430,7 @@ const AdminOrderDetailPage = () => {
               </div>
             </section>
 
-            {/* Items */}
+            {/* Ordered products */}
             <section className="rounded-xl bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
                 <Package size={20} className="text-[#8B6248]" />
@@ -358,40 +440,181 @@ const AdminOrderDetailPage = () => {
               </div>
 
               {order.items?.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[520px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-xs uppercase text-gray-500">
-                        <th className="pb-3 pr-4">Product</th>
-                        <th className="pb-3 px-4">Unit Price</th>
-                        <th className="pb-3 px-4">Quantity</th>
-                        <th className="pb-3 pl-4 text-right">Subtotal</th>
-                      </tr>
-                    </thead>
+                <div className="space-y-3">
+                  {order.items.map((item) => {
+                    const isExpanded = expandedItemId === item.id;
+                    const imageUrl =
+                      item.image ||
+                      item.images?.[0] ||
+                      null;
 
-                    <tbody>
-                      {order.items.map((item) => (
-                        <tr key={item.id} className="border-b last:border-0">
-                          <td className="py-4 pr-4 font-medium text-[#30231E]">
-                            {item.product_name}
-                          </td>
-                          <td className="px-4 py-4 text-gray-600">
-                            {formatPrice(item.unit_price)}
-                          </td>
-                          <td className="px-4 py-4 text-gray-600">
-                            {item.quantity}
-                          </td>
-                          <td className="py-4 pl-4 text-right font-semibold text-[#5C3A2E]">
-                            {formatPrice(item.subtotal)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                    return (
+                      <div
+                        key={item.id}
+                        className={`overflow-hidden rounded-xl border ${
+                          item.is_cancelled
+                            ? "border-red-200 bg-red-50/40"
+                            : "border-gray-200 bg-white"
+                        }`}
+                      >
+                        {/* Product row */}
+                        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleItemDetails(item.id)}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#F8F4ED]">
+                              {imageUrl ? (
+                                <img
+                                  src={imageUrl}
+                                  alt={item.product_name}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full items-center justify-center text-[#8B6248]">
+                                  <Package size={25} />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[#30231E]">
+                                {item.product_name}
+                              </p>
+
+                              <p className="mt-1 text-xs text-gray-500">
+                                Quantity: {item.quantity}
+                              </p>
+
+                              <p className="mt-1 font-semibold text-[#5C3A2E]">
+                                {formatPrice(item.subtotal)}
+                              </p>
+
+                              <span
+                                className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                  item.is_cancelled
+                                    ? "bg-red-100 text-red-700"
+                                    : "bg-green-100 text-green-700"
+                                }`}
+                              >
+                                {item.is_cancelled
+                                  ? "Cancelled"
+                                  : "Active"}
+                              </span>
+                            </div>
+
+                            <div className="shrink-0 text-[#8B6248]">
+                              {isExpanded ? (
+                                <ChevronUp size={20} />
+                              ) : (
+                                <ChevronDown size={20} />
+                              )}
+                            </div>
+                          </button>
+
+                          {!item.is_cancelled && canCancelItems && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelItem(item)}
+                              disabled={
+                                cancellingItemId === item.id ||
+                                cancellingItemId !== null
+                              }
+                              className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Ban size={16} />
+                              {cancellingItemId === item.id
+                                ? "Cancelling..."
+                                : "Cancel Item"}
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Expanded product details */}
+                        {isExpanded && (
+                          <div className="border-t border-gray-200 bg-[#F8F4ED]/60 p-4">
+                            <h3 className="mb-3 text-sm font-bold text-[#30231E]">
+                              Product Details
+                            </h3>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div>
+                                <p className="text-xs text-gray-500">
+                                  Product Name
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-[#30231E]">
+                                  {item.product_name || "—"}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-xs text-gray-500">
+                                  Unit Price
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-[#30231E]">
+                                  {formatPrice(item.unit_price)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-xs text-gray-500">
+                                  Quantity
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-[#30231E]">
+                                  {item.quantity}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-xs text-gray-500">
+                                  Item Subtotal
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-[#30231E]">
+                                  {formatPrice(item.subtotal)}
+                                </p>
+                              </div>
+                            </div>
+
+                            {item.is_cancelled && (
+                              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+                                <div className="flex items-center gap-2 text-sm font-semibold text-red-800">
+                                  <XCircle size={17} />
+                                  Product Cancelled
+                                </div>
+
+                                <p className="mt-2 text-sm text-red-700">
+                                  Reason:{" "}
+                                  {item.cancellation_reason || "—"}
+                                </p>
+
+                                <p className="mt-1 text-xs text-red-600">
+                                  Cancelled At:{" "}
+                                  {formatDate(item.cancelled_at)}
+                                </p>
+                              </div>
+                            )}
+
+                            {!item.is_cancelled && canCancelItems && (
+                              <p className="mt-4 text-xs text-gray-500">
+                                This product can be cancelled separately while the order is pending or confirmed.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-sm text-gray-500">
                   No order items found.
+                </p>
+              )}
+
+              {!canCancelItems && (
+                <p className="mt-4 rounded-lg bg-yellow-50 p-3 text-xs text-yellow-800">
+                  Individual cancellation is unavailable for this order status. Use the return process for shipped or delivered products.
                 </p>
               )}
             </section>
@@ -467,21 +690,27 @@ const AdminOrderDetailPage = () => {
                       className="rounded-lg border border-gray-100 p-3"
                     >
                       <div className="flex justify-between gap-3">
-                        <span className="text-sm text-gray-500">Method</span>
+                        <span className="text-sm text-gray-500">
+                          Method
+                        </span>
                         <span className="text-sm font-semibold text-[#30231E]">
                           {payment.payment_method}
                         </span>
                       </div>
 
                       <div className="mt-2 flex justify-between gap-3">
-                        <span className="text-sm text-gray-500">Amount</span>
+                        <span className="text-sm text-gray-500">
+                          Amount
+                        </span>
                         <span className="text-sm font-semibold">
                           {formatPrice(payment.amount)}
                         </span>
                       </div>
 
                       <div className="mt-2 flex justify-between gap-3">
-                        <span className="text-sm text-gray-500">Status</span>
+                        <span className="text-sm text-gray-500">
+                          Status
+                        </span>
                         <span className="text-sm font-semibold">
                           {payment.status}
                         </span>
@@ -512,7 +741,7 @@ const AdminOrderDetailPage = () => {
               </section>
             )}
 
-            {/* Timestamps */}
+            {/* Timeline */}
             <section className="rounded-xl bg-white p-5 shadow-sm">
               <h2 className="mb-3 font-bold text-[#30231E]">
                 Order Timeline

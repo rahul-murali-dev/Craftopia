@@ -116,9 +116,26 @@ function OrderDetailPage() {
         return "bg-red-100 text-red-700";
       case "REFUNDED":
         return "bg-blue-100 text-blue-700";
+      case "PARTIALLY_REFUNDED":
+        return "bg-purple-100 text-purple-700";
       case "REFUND_PENDING":
         return "bg-orange-100 text-orange-700";
       case "REFUND_FAILED":
+        return "bg-red-100 text-red-700";
+      default:
+        return "bg-gray-100 text-gray-700";
+    }
+  };
+
+  const getRefundStatusStyle = (value) => {
+    switch (value) {
+      case "PROCESSED":
+        return "bg-green-100 text-green-700";
+      case "PROCESSING":
+        return "bg-orange-100 text-orange-700";
+      case "PENDING":
+        return "bg-yellow-100 text-yellow-700";
+      case "FAILED":
         return "bg-red-100 text-red-700";
       default:
         return "bg-gray-100 text-gray-700";
@@ -599,6 +616,82 @@ function OrderDetailPage() {
                       <p className="mt-4 text-sm text-red-600">
                         {payment.failure_reason}
                       </p>
+                    )}
+
+                    {/* Customer Refund Details */}
+                    {payment.refunds?.length > 0 && (
+                      <div className="mt-6 border-t border-gray-100 pt-5">
+                        <h3 className="text-lg font-semibold text-[#30231E] mb-4">
+                          Refund Details
+                        </h3>
+
+                        <div className="space-y-4">
+                          {payment.refunds.map((refund) => (
+                            <div
+                              key={refund.id}
+                              className="rounded-lg border border-[#D8C5B8] bg-[#F8F4ED] p-4"
+                            >
+                              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+                                <div>
+                                  <p className="text-sm text-gray-500">
+                                    Refund Amount
+                                  </p>
+
+                                  <p className="text-lg font-bold text-[#5C3A2E] mt-1">
+                                    {formatPrice(refund.amount)}
+                                  </p>
+                                </div>
+
+                                <span
+                                  className={`rounded-full px-3 py-1 text-sm font-semibold w-fit ${getRefundStatusStyle(
+                                    refund.status
+                                  )}`}
+                                >
+                                  {displayStatus(refund.status)}
+                                </span>
+                              </div>
+
+                              <div className="mt-4 space-y-2 text-sm text-gray-600">
+                                <p>
+                                  Refund Requested:{" "}
+                                  {formatDate(refund.created_at)}
+                                </p>
+
+                                {refund.processed_at && (
+                                  <p>
+                                    Refund Processed:{" "}
+                                    {formatDate(refund.processed_at)}
+                                  </p>
+                                )}
+                              </div>
+
+                              {refund.status === "PENDING" && (
+                                <p className="mt-3 text-sm text-yellow-700">
+                                  Your refund request is awaiting processing.
+                                </p>
+                              )}
+
+                              {refund.status === "PROCESSING" && (
+                                <p className="mt-3 text-sm text-orange-700">
+                                  Your refund is being processed.
+                                </p>
+                              )}
+
+                              {refund.status === "PROCESSED" && (
+                                <p className="mt-3 text-sm text-green-700">
+                                  Your refund has been processed by the payment provider. Bank credit may take additional time.
+                                </p>
+                              )}
+
+                              {refund.status === "FAILED" && (
+                                <p className="mt-3 text-sm text-red-700">
+                                  This refund could not be processed. Please contact support.
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
 
                     {canRetryPayment && (

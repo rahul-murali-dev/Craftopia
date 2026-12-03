@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .views import (
+    AdminCancelOrderItemView,
     AdminCouponDetailView,
     AdminCouponListCreateView,
     AdminCouponToggleStatusView,
@@ -9,6 +10,8 @@ from .views import (
     AdminOrderListView,
     AdminOrderStatusUpdateView,
     AdminPaymentListView,
+    AdminRefundProcessView,
+    AdminRefundRefreshView,
     AdminReturnRequestListView,
     AdminReturnRequestUpdateView,
     ApplyCouponView,
@@ -148,5 +151,20 @@ urlpatterns = [
         "artisan/orders/<int:order_id>/",
         ArtisanOrderDetailView.as_view(),
         name="artisan-order-detail",
+    ),
+    path(
+    "admin/refunds/<int:refund_id>/process/",
+    AdminRefundProcessView.as_view(),
+    name="admin-refund-process"
+),
+path(
+    "admin/orders/<int:order_id>/items/cancel/",
+    AdminCancelOrderItemView.as_view(),
+    name="admin-cancel-order-item",
+),
+    path(
+        "admin/refunds/<int:refund_id>/refresh/",
+        AdminRefundRefreshView.as_view(),
+        name="admin-refund-refresh",
     ),
 ]
